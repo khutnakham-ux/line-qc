@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LINE งานเตาเผา (QC) - ศูนย์ศิลปาชีพบ้านกุดนาขาม</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .loader {
+            border-top-color: #1e3a8a;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .safe-bottom {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== 1. หน้าจอโหลดเริ่มต้น ==================== -->
+    <div id="screen-loading" class="fixed inset-0 bg-slate-100 z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-16 h-16 bg-[#1e3a8a] text-white rounded-2xl shadow-lg flex items-center justify-center mb-4">
+            <i class="fas fa-fire text-3xl text-orange-300"></i>
+        </div>
+        <div class="loader border-4 border-blue-200 rounded-full w-10 h-10 mb-3"></div>
+        <h2 class="text-lg font-bold text-[#1e3a8a]">กำลังเชื่อมต่อระบบ LINE งานเตาเผา (QC)</h2>
+        <p id="loading-status" class="text-sm text-gray-500 mt-1">กำลังตรวจสอบสิทธิ์พนักงาน...</p>
+    </div>
+
+    <!-- ==================== 2. หน้าจอยังไม่ได้ตั้งค่า / ไม่มีสิทธิ์ ==================== -->
+    <div id="screen-blocked" class="hidden min-h-screen flex items-center justify-center p-5">
+        <div class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-[#1e3a8a] text-white p-6 text-center border-b-4 border-[#3b82f6]">
+                <div class="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i id="blocked-icon" class="fas fa-user-lock text-2xl text-amber-300"></i>
+                </div>
+                <h1 id="blocked-title" class="text-xl font-bold">รอการอนุมัติสิทธิ์ใช้งาน</h1>
+                <p class="text-xs text-blue-200 mt-1">ศูนย์ศิลปาชีพบ้านกุดนาขาม</p>
+            </div>
+            <div class="p-6 text-center">
+                <p id="blocked-message" class="text-sm text-gray-600 mb-4 leading-relaxed"></p>
+                <div id="uid-copy-box" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
+                    <p class="text-xs font-semibold text-[#1e3a8a] mb-1">LINE User ID ของคุณ</p>
+                    <p id="blocked-uid" class="font-mono text-xs bg-white border border-blue-200 rounded px-3 py-2 text-gray-800 break-all select-all mb-3"></p>
+                    <button type="button" onclick="copyBlockedUid()" class="w-full py-2.5 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-sm transition">
+                        <i class="fas fa-copy mr-1.5"></i> คัดลอก LINE User ID ส่งให้แอดมิน
+                    </button>
+                </div>
+                <button type="button" onclick="window.location.reload()" class="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-bold text-sm border border-gray-300 transition">
+                    <i class="fas fa-sync-alt mr-1.5"></i> ตรวจสอบสิทธิ์อีกครั้ง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. หน้าจอหลักระบบ LINE งานเตาเผา (QC) ==================== -->
+    <div id="screen-app" class="hidden flex-col h-screen overflow-hidden bg-gray-50">
+        <!-- Header (รูปแบบเดียวกับระบบ QC ของระบบจัดการสินค้า) -->
+        <header class="bg-[#1e3a8a] text-white shadow-md shrink-0 z-30 border-b-2 border-blue-400">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+                <div class="flex items-center space-x-3 min-w-0">
+                    <img id="staff-avatar" src="" alt="staff" class="hidden w-9 h-9 rounded-full border-2 border-blue-300 object-cover flex-shrink-0">
+                    <div id="staff-avatar-fallback" class="w-9 h-9 rounded-full bg-blue-800 border border-blue-400 flex items-center justify-center flex-shrink-0">
+                        <i class="fas fa-fire text-base text-orange-300"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-sm sm:text-base leading-tight truncate">ระบบ QC (บันทึกงานเซรามิกเข้าเตาเผา)</h1>
+                        <p class="text-[11px] sm:text-xs text-blue-200 truncate">บันทึกข้อมูลการนำเข้าเตาเผา • พนักงาน: <span id="staff-name" class="font-semibold text-white">-</span></p>
+                    </div>
+                </div>
+                <button type="button" onclick="loadCeramicQcList()" class="text-xs bg-white/15 hover:bg-white/25 border border-blue-300/50 text-white px-2.5 py-1.5 rounded-lg font-bold transition flex items-center whitespace-nowrap flex-shrink-0" title="รีเฟรชข้อมูลล่าสุด">
+                    <i class="fas fa-sync-alt mr-1"></i> รีเฟรช
+                </button>
+            </div>
+        </header>
+
+        <!-- Container หลัก (รูปแบบเดียวกับหน้า ระบบ QC ของระบบจัดการสินค้า 100%) -->
+        <div class="w-full max-w-6xl mx-auto flex-grow flex flex-col overflow-hidden bg-white shadow-sm">
+            <!-- แถบสรุปผล KPI (ตรึงด้านบนสุด แสดงในทุก TAB) -->
+            <div class="bg-blue-50/70 px-4 sm:px-6 py-2.5 border-b border-blue-100 grid grid-cols-2 md:grid-cols-5 gap-2.5 shrink-0 text-xs">
+                <div class="bg-white rounded-lg border border-blue-100 px-3 py-2 flex items-center justify-between">
+                    <span class="text-gray-500">นำเข้าเผารวม</span>
+                    <strong id="qc-kpi-input" class="text-[#1e3a8a] text-sm">0 ชิ้น</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-emerald-100 px-3 py-2 flex items-center justify-between">
+                    <span class="text-gray-500">เผาสำเร็จรวม</span>
+                    <strong id="qc-kpi-success" class="text-emerald-700 text-sm">0 ชิ้น (0%)</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-red-100 px-3 py-2 flex items-center justify-between">
+                    <span class="text-gray-500">ชำรุด/เสียหาย</span>
+                    <strong id="qc-kpi-defect" class="text-red-600 text-sm">0 ชิ้น</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-indigo-100 px-3 py-2 flex items-center justify-between col-span-2">
+                    <span class="text-gray-500">แยกเกรดสำเร็จ</span>
+                    <span class="font-bold text-xs space-x-2">
+                        <span class="text-emerald-700">A: <strong id="qc-kpi-a">0</strong></span>
+                        <span class="text-blue-700">B: <strong id="qc-kpi-b">0</strong></span>
+                        <span class="text-amber-700">C: <strong id="qc-kpi-c">0</strong></span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- แถบเลือก 3 TAB -->
+            <div class="bg-gray-100 px-3 sm:px-6 pt-2.5 border-b border-gray-200 flex flex-wrap gap-1.5 shrink-0 text-xs">
+                <button type="button" id="qc-tab-btn-in" onclick="switchCeramicQcTab('in')" class="px-3.5 sm:px-4 py-2 font-bold rounded-t-lg bg-white text-[#1e3a8a] border-t border-l border-r border-gray-200 transition">
+                    <i class="fas fa-fire-alt mr-1.5 text-orange-500"></i>1. บันทึกนำเข้าเตาเผา
+                </button>
+                <button type="button" id="qc-tab-btn-out" onclick="switchCeramicQcTab('out')" class="px-3.5 sm:px-4 py-2 font-semibold rounded-t-lg text-gray-600 hover:text-[#1e3a8a] transition">
+                    <i class="fas fa-clipboard-check mr-1.5 text-emerald-600"></i>2. บันทึกงานออกเตาเผา
+                </button>
+                <button type="button" id="qc-tab-btn-list" onclick="switchCeramicQcTab('list')" class="px-3.5 sm:px-4 py-2 font-semibold rounded-t-lg text-gray-600 hover:text-[#1e3a8a] transition">
+                    <i class="fas fa-table mr-1.5 text-blue-600"></i>3. สรุปงานเผา
+                </button>
+            </div>
+
+            <!-- เนื้อหาแต่ละ TAB -->
+            <div class="p-4 sm:p-5 overflow-y-auto flex-grow bg-gray-50 safe-bottom">
+                <!-- TAB 1: บันทึกนำเข้าเตาเผา -->
+                <div id="qc-pane-in" class="space-y-4">
+                    <form id="qc-form-in" onsubmit="submitCeramicQcInForm(event)" class="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm space-y-4">
+                        <input type="hidden" id="qc-edit-no" value="">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                            <h4 id="qc-in-form-title" class="font-bold text-sm text-[#1e3a8a]"><i class="fas fa-plus-circle mr-1.5"></i>บันทึกนำเข้าเตาเผา</h4>
+                            <button type="button" id="qc-cancel-edit" onclick="resetCeramicQcInForm()" class="hidden px-2.5 py-1 bg-amber-50 border border-amber-300 text-amber-800 rounded text-xs font-bold hover:bg-amber-100">ยกเลิกการแก้ไข</button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">เลขที่ QC</label>
+                                <input type="text" id="qc-no-display" readonly value="อัตโนมัติ (QC-YYYYMMDD-XXXX)" class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-gray-100 text-[#1e3a8a] font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">วันที่นำเข้าเผา <span class="text-red-500">*</span></label>
+                                <input type="date" id="qc-firing-date" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">หมายเลขเตาเผา <span class="text-red-500">*</span></label>
+                                <select id="qc-kiln-no" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                    <option value="">-- เลือกหมายเลขเตาเผา --</option>
+                                    <option value="เตาหมายเลข 1">เตาหมายเลข 1</option>
+                                    <option value="เตาหมายเลข 2">เตาหมายเลข 2</option>
+                                    <option value="เตาหมายเลข 3">เตาหมายเลข 3</option>
+                                    <option value="เตาหมายเลข 4">เตาหมายเลข 4</option>
+                                    <option value="เตาหมายเลข 5">เตาหมายเลข 5</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">เวลานำเข้าเตาเผา <span class="text-red-500">*</span></label>
+                                <input type="time" id="qc-firing-in-time" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">อ้างถึง Order</label>
+                                <select id="qc-ref-order" class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                    <option value="">-- ไม่ได้อ้างอิง Order --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">จำนวนนำเข้าเผา (ชิ้น) <span class="text-red-500">*</span></label>
+                                <input type="number" id="qc-input-qty" min="1" step="1" required placeholder="0" class="w-full border border-gray-300 rounded px-3 py-2 text-xs font-bold text-[#1e3a8a] bg-white">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block font-bold text-gray-700 mb-1">ชื่องานเซรามิกที่เผา <span class="text-red-500">*</span></label>
+                                <input type="text" id="qc-item-name" list="qc-products-datalist" required placeholder="พิมพ์ชื่องานเซรามิกหรือเลือกจากชีท Data..." class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                <datalist id="qc-products-datalist"></datalist>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">ประเภทการเผา <span class="text-red-500">*</span></label>
+                                <select id="qc-firing-type" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                    <option value="">-- เลือกประเภทการเผา --</option>
+                                    <option value="การเผาดิบ (Bisque)">การเผาดิบ (Bisque)</option>
+                                    <option value="การเผาเคลือบ (Glaze Firing)">การเผาเคลือบ (Glaze Firing)</option>
+                                    <option value="การเผาตกแต่ง (Decoration Firing)">การเผาตกแต่ง (Decoration Firing)</option>
+                                    <option value="การเผาครั้งเดียว (One Firing)">การเผาครั้งเดียว (One Firing)</option>
+                                    <option value="การเผาสำเร็จ (Final)">การเผาสำเร็จ (Final)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">อุณหภูมิเผา <span class="text-red-500">*</span></label>
+                                <select id="qc-firing-temp" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                    <option value="">-- เลือกอุณหภูมิเผา --</option>
+                                    <option value="700°C">700°C</option>
+                                    <option value="750°C">750°C</option>
+                                    <option value="800°C">800°C</option>
+                                    <option value="850°C">850°C</option>
+                                    <option value="1000°C">1000°C</option>
+                                    <option value="1100°C">1100°C</option>
+                                    <option value="1200°C">1200°C</option>
+                                    <option value="1280°C">1280°C</option>
+                                    <option value="1300°C">1300°C</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">ผู้ควบคุมการเผา <span class="text-red-500">*</span></label>
+                                <select id="qc-firing-controller" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white">
+                                    <option value="">-- เลือกผู้ควบคุมการเผา --</option>
+                                    <option value="นายอุดม บุญฤทธิ์">นายอุดม บุญฤทธิ์</option>
+                                    <option value="นายประสิทธิ์ ศรีโอภา">นายประสิทธิ์ ศรีโอภา</option>
+                                    <option value="นายอัตรเดช เชื้อชัย">นายอัตรเดช เชื้อชัย</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                            <button type="button" onclick="resetCeramicQcInForm()" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded text-xs font-bold hover:bg-gray-50">ล้างฟอร์ม</button>
+                            <button type="submit" id="qc-submit-in-btn" class="px-5 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded font-bold text-xs shadow-sm">
+                                <i class="fas fa-save mr-1"></i> บันทึกการนำเข้าเตาเผา
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- TAB 2: บันทึกงานออกเตาเผา -->
+                <div id="qc-pane-out" class="hidden space-y-4">
+                    <form id="qc-form-out" onsubmit="submitCeramicQcOutForm(event)" class="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                            <h4 class="font-bold text-sm text-[#1e3a8a]"><i class="fas fa-clipboard-check mr-1.5 text-emerald-600"></i>บันทึกงานออกเตาเผา</h4>
+                            <button type="button" onclick="resetCeramicQcOutForm()" class="px-2.5 py-1 bg-gray-100 border border-gray-300 text-gray-700 rounded text-xs font-bold hover:bg-gray-200">ล้างฟอร์ม</button>
+                        </div>
+
+                        <div class="text-xs">
+                            <label class="block font-bold text-gray-700 mb-1">เลือกรายการนำเข้าเตาเผา (เลขที่ QC) <span class="text-red-500">*</span></label>
+                            <select id="qc-out-select-no" required onchange="onSelectQcOutRecord()" class="w-full border border-blue-300 rounded px-3 py-2 text-xs bg-blue-50/40 font-semibold text-[#1e3a8a]">
+                                <option value="">-- เลือกรายการเลขที่ QC ที่ต้องการบันทึกผลออกจากเตา --</option>
+                            </select>
+                        </div>
+
+                        <!-- สรุปข้อมูลการนำเข้าเตาเผาของรายการที่เลือก -->
+                        <div id="qc-out-info-box" class="hidden p-3.5 bg-blue-50/60 border border-blue-200 rounded-lg grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+                            <div><span class="text-gray-500 block text-[11px]">ชื่องานเซรามิก</span><strong id="qc-out-info-item" class="text-gray-800">-</strong></div>
+                            <div><span class="text-gray-500 block text-[11px]">วันที่นำเข้า / เตา-เวลาเข้า</span><strong id="qc-out-info-kiln" class="text-gray-800">-</strong></div>
+                            <div><span class="text-gray-500 block text-[11px]">ประเภท / อุณหภูมิ / ผู้ควบคุม</span><strong id="qc-out-info-ctrl" class="text-gray-800">-</strong></div>
+                            <div><span class="text-gray-500 block text-[11px]">จำนวนนำเข้าเผา</span><strong id="qc-out-info-qty" class="text-[#1e3a8a] text-sm">0 ชิ้น</strong></div>
+                        </div>
+
+                        <input type="hidden" id="qc-out-input-qty" value="0">
+
+                        <div class="p-4 bg-blue-50/40 border border-blue-200 rounded-lg grid grid-cols-2 md:grid-cols-4 gap-3.5 text-xs">
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">เวลานำออกเตาเผา <span class="text-red-500">*</span></label>
+                                <input type="time" id="qc-firing-out-time" required class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-emerald-700 mb-1">เกรด A (ชิ้น)</label>
+                                <input type="number" id="qc-grade-a" min="0" step="1" value="0" oninput="recalcCeramicQcOutForm('grade')" class="w-full border border-emerald-300 rounded px-3 py-2 text-xs bg-white font-bold text-emerald-700">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-blue-700 mb-1">เกรด B (ชิ้น)</label>
+                                <input type="number" id="qc-grade-b" min="0" step="1" value="0" oninput="recalcCeramicQcOutForm('grade')" class="w-full border border-blue-300 rounded px-3 py-2 text-xs bg-white font-bold text-blue-700">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-amber-700 mb-1">เกรด C (ชิ้น)</label>
+                                <input type="number" id="qc-grade-c" min="0" step="1" value="0" oninput="recalcCeramicQcOutForm('grade')" class="w-full border border-amber-300 rounded px-3 py-2 text-xs bg-white font-bold text-amber-700">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-700 mb-1">เผาสำเร็จ (รวม)</label>
+                                <input type="number" id="qc-success-qty" min="0" step="1" value="0" readonly class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-gray-100 font-bold text-emerald-800">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-red-700 mb-1">ชำรุด/เสียหาย (ชิ้น)</label>
+                                <input type="number" id="qc-defect-qty" min="0" step="1" value="0" oninput="recalcCeramicQcOutForm('defect')" class="w-full border border-red-300 rounded px-3 py-2 text-xs bg-white font-bold text-red-600">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-indigo-700 mb-1">อัตราสำเร็จ (%)</label>
+                                <input type="text" id="qc-yield-rate-display" readonly value="0.0%" class="w-full border border-indigo-200 rounded px-3 py-2 text-xs bg-gray-100 font-bold text-indigo-800 font-mono">
+                            </div>
+                            <div class="col-span-2 md:col-span-4">
+                                <label class="block font-bold text-gray-700 mb-1">สาเหตุชำรุด/หมายเหตุ</label>
+                                <textarea id="qc-note" rows="2" placeholder="เช่น แตกร้าว 2 ชิ้น, สีเคลือบไหล 1 ชิ้น" class="w-full border border-gray-300 rounded px-3 py-2 text-xs bg-white"></textarea>
+                            </div>
+                        </div>
+
+                        <div id="qc-calc-status" class="text-xs text-gray-500"></div>
+
+                        <div class="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                            <button type="submit" id="qc-submit-out-btn" class="px-5 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded font-bold text-xs shadow-sm">
+                                <i class="fas fa-save mr-1"></i> บันทึกผลงานออกจากเตา
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- TAB 3: สรุปงานเผา -->
+                <div id="qc-pane-list" class="hidden">
+                    <div class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+                        <div class="sticky top-0 z-10 p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-2 text-xs">
+                            <input type="text" id="qc-search-input" oninput="renderCeramicQcTable()" placeholder="ค้นหาเลขที่ QC, วันที่นำเข้า, งานเซรามิก, หมายเลขเตา, เวลาเข้า-ออก, ประเภทการเผา, อุณหภูมิ, ผู้ควบคุม, Order, หมายเหตุ..." class="flex-grow min-w-[200px] border border-gray-300 rounded px-3 py-1.5 bg-white">
+                            <button type="button" onclick="openQcActionSelectorModal('xls')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold whitespace-nowrap">
+                                <i class="fas fa-file-excel mr-1"></i> ส่งออกรายงาน (.xls)
+                            </button>
+                            <button type="button" onclick="openQcActionSelectorModal('line')" class="px-3 py-1.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded font-bold whitespace-nowrap">
+                                <i class="fab fa-line mr-1"></i> Copy ส่งไลน์
+                            </button>
+                            <button type="button" onclick="loadCeramicQcList()" class="px-3 py-1.5 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded font-bold whitespace-nowrap">
+                                <i class="fas fa-sync-alt mr-1"></i> รีเฟรช
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left border-collapse">
+                                <thead class="bg-[#1e3a8a] text-white">
+                                    <tr>
+                                        <th class="px-3 py-2.5 whitespace-nowrap">เลขที่ QC / วันที่นำเข้า</th>
+                                        <th class="px-3 py-2.5 whitespace-nowrap">เตาเผา / เวลาเข้า-ออก</th>
+                                        <th class="px-3 py-2.5 whitespace-nowrap">อุณหภูมิ / ผู้ควบคุม</th>
+                                        <th class="px-3 py-2.5">ชื่องานเซรามิก</th>
+                                        <th class="px-3 py-2.5 text-right whitespace-nowrap">นำเข้า</th>
+                                        <th class="px-3 py-2.5 text-right whitespace-nowrap">สำเร็จ</th>
+                                        <th class="px-3 py-2.5 text-center whitespace-nowrap">เกรด A / B / C</th>
+                                        <th class="px-3 py-2.5 text-right whitespace-nowrap">ชำรุด</th>
+                                        <th class="px-3 py-2.5 text-right whitespace-nowrap">% สำเร็จ</th>
+                                        <th class="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="qc-table-tbody" class="divide-y divide-gray-200 bg-white">
+                                    <tr><td colspan="10" class="py-8 text-center text-gray-400">กำลังโหลดข้อมูล QC...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal เลือกเลขที่ QC สำหรับส่งออกรายงาน (.xls) หรือ Copy ส่งไลน์ -->
+    <div id="modal-qc-action-select" class="fixed inset-0 bg-gray-900 bg-opacity-65 hidden flex items-center justify-center z-[195] backdrop-blur-sm p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden border border-gray-200">
+            <div class="bg-[#1e3a8a] px-5 py-3.5 text-white flex justify-between items-center border-b-2 border-blue-400 shrink-0">
+                <h3 id="qc-action-modal-title" class="font-bold text-sm flex items-center">
+                    <i class="fas fa-check-square mr-2 text-blue-200"></i>เลือกรายการเลขที่ QC
+                </h3>
+                <button type="button" onclick="closeQcActionSelectorModal()" class="text-blue-200 hover:text-white text-lg leading-none px-1"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-2 text-xs shrink-0">
+                <input type="text" id="qc-action-search" oninput="renderQcActionChecklist()" placeholder="ค้นหาเลขที่ QC, ชื่องาน, วันที่..." class="flex-grow min-w-[160px] border border-gray-300 rounded px-2.5 py-1.5 bg-white">
+                <button type="button" onclick="toggleAllQcActionCheckboxes(true)" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded font-bold">เลือกทั้งหมด</button>
+                <button type="button" onclick="toggleAllQcActionCheckboxes(false)" class="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 rounded font-bold">ไม่เลือก</button>
+            </div>
+            <div id="qc-action-checklist" class="p-3 overflow-y-auto flex-grow space-y-1.5 bg-white text-xs"></div>
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-2 shrink-0 text-xs">
+                <span class="text-gray-600">เลือกแล้ว <strong id="qc-action-selected-count" class="text-[#1e3a8a]">0</strong> รายการ</span>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeQcActionSelectorModal()" class="px-3.5 py-1.5 bg-white border border-gray-300 text-gray-700 rounded font-bold hover:bg-gray-100">ยกเลิก</button>
+                    <button type="button" id="qc-action-confirm-btn" onclick="confirmQcActionSelection()" class="px-4 py-1.5 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded font-bold shadow-sm">ยืนยัน</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast แจ้งเตือน -->
+    <div id="toast-box" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[210] bg-gray-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
+
+    <script>
+        // ==================== ตั้งค่าการเชื่อมต่อ (แก้ไขเฉพาะ 2 ค่านี้) ====================
+        const CONFIG = {
+            // 1. ใส่ LIFF ID ใหม่ของ LINE งานเตาเผา (QC) จาก LINE Developers
+            LIFF_ID: '2013330261-PRO2nGbK',
+            // 2. ใส่ Web App URL จากโปรเจกต์ Google Apps Script ใหม่ (Code_LineQC.gs)
+            GAS_API_URL: 'https://script.google.com/macros/s/AKfycbyPvnV5hlPzDI8SNlXDya1kPgerf2cILszueClsRgOIK3KmjUQjTkAXrwKTXJlTvYBQpQ/exec'
+        };
+
+        let staffProfile = null;
+        let ceramicQcRecordsCache = [];
+        let qcOrdersCache = [];
+        let qcProductsCache = [];
+        let currentQcActionMode = 'xls';
+        let qcActionSelectedSet = new Set();
+
+        // ==================== Helpers ====================
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getTodayIsoLocal() {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return yyyy + '-' + mm + '-' + dd;
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.innerText = msg || '';
+            box.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+        }
+
+        function copyToClipboard(text, successMsg) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast(successMsg || 'คัดลอกแล้ว')).catch(() => fallbackCopyText(text, successMsg));
+            } else {
+                fallbackCopyText(text, successMsg);
+            }
+        }
+
+        function fallbackCopyText(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); showToast(successMsg || 'คัดลอกแล้ว'); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        async function callGasApi(payload) {
+            const response = await fetch(CONFIG.GAS_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                throw new Error('เซิร์ฟเวอร์ตอบกลับผิดพลาด (HTTP ' + response.status + ')');
+            }
+            return await response.json();
+        }
+
+        function showBlockedScreen(title, message, uid, iconClass) {
+            document.getElementById('screen-loading').classList.add('hidden');
+            document.getElementById('screen-app').classList.add('hidden');
+            document.getElementById('screen-app').classList.remove('flex');
+            document.getElementById('blocked-title').innerText = title;
+            document.getElementById('blocked-message').innerText = message;
+            document.getElementById('blocked-icon').className = 'fas ' + (iconClass || 'fa-user-lock') + ' text-2xl text-amber-300';
+            const uidBox = document.getElementById('uid-copy-box');
+            if (uid) {
+                document.getElementById('blocked-uid').innerText = uid;
+                uidBox.classList.remove('hidden');
+            } else {
+                uidBox.classList.add('hidden');
+            }
+            document.getElementById('screen-blocked').classList.remove('hidden');
+        }
+
+        function copyBlockedUid() {
+            const uid = document.getElementById('blocked-uid').innerText.trim();
+            if (uid) copyToClipboard(uid, 'คัดลอก LINE User ID เรียบร้อยแล้ว');
+        }
+
+        // ==================== เริ่มต้นเชื่อมต่อ LINE LIFF ====================
+        async function initApp() {
+            const statusEl = document.getElementById('loading-status');
+            if (!CONFIG.LIFF_ID || CONFIG.LIFF_ID === 'YOUR_LIFF_ID_HERE' || !CONFIG.GAS_API_URL || CONFIG.GAS_API_URL === 'YOUR_GAS_WEB_APP_URL_HERE') {
+                showBlockedScreen(
+                    'ยังไม่ได้ตั้งค่าการเชื่อมต่อ',
+                    'กรุณานำ LIFF ID และ Web App URL จาก Code_LineQC.gs มาใส่ในตัวแปร CONFIG ในไฟล์ index.html ก่อนเริ่มใช้งาน',
+                    '',
+                    'fa-cog'
+                );
+                return;
+            }
+
+            try {
+                statusEl.innerText = 'กำลังเชื่อมต่อ LINE LIFF...';
+                await liff.init({ liffId: CONFIG.LIFF_ID });
+
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                    return;
+                }
+
+                statusEl.innerText = 'กำลังยืนยันตัวตนพนักงาน...';
+                const profile = await liff.getProfile();
+                staffProfile = {
+                    userId: profile.userId,
+                    displayName: profile.displayName || 'พนักงาน',
+                    pictureUrl: profile.pictureUrl || '',
+                    staffName: profile.displayName || 'พนักงาน'
+                };
+
+                statusEl.innerText = 'กำลังโหลดข้อมูลระบบ QC...';
+                const boot = await callGasApi({ action: 'bootstrapQc', userId: staffProfile.userId });
+                if (!boot || !boot.ok) {
+                    throw new Error((boot && boot.error) || 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้');
+                }
+                if (!boot.authorized) {
+                    showBlockedScreen(
+                        'รอการอนุมัติสิทธิ์ใช้งาน',
+                        (boot.auth && boot.auth.message) || 'บัญชีของคุณยังไม่ได้รับสิทธิ์ใช้งาน กรุณาส่ง LINE User ID ให้ผู้ดูแลระบบ',
+                        staffProfile.userId,
+                        'fa-user-lock'
+                    );
+                    return;
+                }
+
+                staffProfile.staffName = (boot.auth && boot.auth.staffName) || staffProfile.displayName;
+                document.getElementById('staff-name').innerText = staffProfile.staffName;
+                if (staffProfile.pictureUrl) {
+                    const img = document.getElementById('staff-avatar');
+                    img.src = staffProfile.pictureUrl;
+                    img.classList.remove('hidden');
+                    document.getElementById('staff-avatar-fallback').classList.add('hidden');
+                }
+
+                // ตั้งค่าวันที่เริ่มต้น
+                const dateEl = document.getElementById('qc-firing-date');
+                if (dateEl && !dateEl.value) dateEl.value = getTodayIsoLocal();
+
+                qcProductsCache = Array.isArray(boot.products) ? boot.products : [];
+                qcOrdersCache = Array.isArray(boot.orders) ? boot.orders : [];
+                populateQcProductsDatalist();
+                populateQcOrderOptions();
+                applyQcListResponse(boot.qc);
+
+                document.getElementById('screen-loading').classList.add('hidden');
+                document.getElementById('screen-app').classList.remove('hidden');
+                document.getElementById('screen-app').classList.add('flex');
+                switchCeramicQcTab('in');
+            } catch (err) {
+                showBlockedScreen(
+                    'เกิดข้อผิดพลาดในการเชื่อมต่อ',
+                    err && err.message ? err.message : String(err),
+                    staffProfile ? staffProfile.userId : '',
+                    'fa-exclamation-triangle'
+                );
+            }
+        }
+
+        // ==================== ระบบ QC 3 แท็บ ====================
+        function switchCeramicQcTab(tab) {
+            const tabs = ['in', 'out', 'list'];
+            tabs.forEach(t => {
+                const pane = document.getElementById('qc-pane-' + t);
+                const btn = document.getElementById('qc-tab-btn-' + t);
+                const active = (t === tab);
+                if (pane) pane.classList.toggle('hidden', !active);
+                if (btn) {
+                    btn.className = active
+                        ? 'px-3.5 sm:px-4 py-2 font-bold rounded-t-lg bg-white text-[#1e3a8a] border-t border-l border-r border-gray-200 transition'
+                        : 'px-3.5 sm:px-4 py-2 font-semibold rounded-t-lg text-gray-600 hover:text-[#1e3a8a] transition';
+                }
+            });
+            if (tab === 'out') {
+                populateQcOutSelector();
+            } else if (tab === 'list') {
+                renderCeramicQcTable();
+            }
+        }
+
+        function populateQcProductsDatalist() {
+            const dl = document.getElementById('qc-products-datalist');
+            if (!dl) return;
+            dl.innerHTML = (qcProductsCache || []).map(p => {
+                const label = p.id && p.name ? (p.id + ' - ' + p.name) : (p.name || p.id);
+                return label ? `<option value="${escapeHtml(label)}"></option>` : '';
+            }).join('');
+        }
+
+        function populateQcOrderOptions() {
+            const sel = document.getElementById('qc-ref-order');
+            if (!sel) return;
+            const prev = sel.value || '';
+            let opts = '<option value="">-- ไม่ได้อ้างอิง Order --</option>';
+            (qcOrdersCache || []).forEach(o => {
+                opts += `<option value="${escapeHtml(o.orderNo)}">${escapeHtml(o.orderNo + ' | ' + (o.customerName || '-') + ' | ' + (o.productDisplay || '-'))}</option>`;
+            });
+            sel.innerHTML = opts;
+            if (prev) sel.value = prev;
+        }
+
+        function applyQcListResponse(res) {
+            const tbody = document.getElementById('qc-table-tbody');
+            if (!res || !res.success) {
+                if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-red-500">${escapeHtml((res && res.message) || 'โหลดข้อมูลไม่สำเร็จ')}</td></tr>`;
+                return;
+            }
+            ceramicQcRecordsCache = res.records || [];
+            const s = res.summary || {};
+            document.getElementById('qc-kpi-input').innerText = (s.totalInput || 0).toLocaleString('th-TH') + ' ชิ้น';
+            document.getElementById('qc-kpi-success').innerText = (s.totalSuccess || 0).toLocaleString('th-TH') + ' ชิ้น (' + Number(s.avgYieldRate || 0).toFixed(1) + '%)';
+            document.getElementById('qc-kpi-defect').innerText = (s.totalDefect || 0).toLocaleString('th-TH') + ' ชิ้น';
+            document.getElementById('qc-kpi-a').innerText = (s.totalGradeA || 0).toLocaleString('th-TH');
+            document.getElementById('qc-kpi-b').innerText = (s.totalGradeB || 0).toLocaleString('th-TH');
+            document.getElementById('qc-kpi-c').innerText = (s.totalGradeC || 0).toLocaleString('th-TH');
+            populateQcOutSelector();
+            renderCeramicQcTable();
+        }
+
+        async function loadCeramicQcList(afterLoadCb) {
+            const tbody = document.getElementById('qc-table-tbody');
+            if (tbody && ceramicQcRecordsCache.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1"></i> กำลังโหลดข้อมูล QC...</td></tr>';
+            }
+            try {
+                const res = await callGasApi({ action: 'getQcList', keyword: '' });
+                applyQcListResponse(res);
+                if (typeof afterLoadCb === 'function') afterLoadCb();
+            } catch (err) {
+                showToast('โหลดข้อมูลไม่สำเร็จ: ' + (err.message || err));
+            }
+        }
+
+        function populateQcOutSelector(selectedNo) {
+            const sel = document.getElementById('qc-out-select-no');
+            if (!sel) return;
+            const prev = selectedNo !== undefined ? selectedNo : (sel.value || '');
+            let opts = '<option value="">-- เลือกรายการเลขที่ QC ที่ต้องการบันทึกผลออกจากเตา --</option>';
+            (ceramicQcRecordsCache || []).forEach(r => {
+                const statusTag = r.hasKilnOut ? ' [บันทึกผลแล้ว]' : ' [รอออกจากเตา]';
+                const label = `${r.qcNo} | ${r.firingDate} | ${r.itemName} (นำเข้า ${r.inputQty} ชิ้น)${statusTag}`;
+                opts += `<option value="${escapeHtml(r.qcNo)}">${escapeHtml(label)}</option>`;
+            });
+            sel.innerHTML = opts;
+            if (prev) {
+                sel.value = prev;
+                onSelectQcOutRecord();
+            }
+        }
+
+        function onSelectQcOutRecord() {
+            const sel = document.getElementById('qc-out-select-no');
+            const infoBox = document.getElementById('qc-out-info-box');
+            const qcNo = sel ? sel.value : '';
+            const r = ceramicQcRecordsCache.find(x => x.qcNo === qcNo);
+            if (!r) {
+                if (infoBox) infoBox.classList.add('hidden');
+                document.getElementById('qc-out-input-qty').value = '0';
+                recalcCeramicQcOutForm('defect');
+                return;
+            }
+            document.getElementById('qc-out-info-item').innerText = r.itemName + (r.refOrderNo ? (' (' + r.refOrderNo + ')') : '');
+            document.getElementById('qc-out-info-kiln').innerText = (r.firingDate || '-') + ' • ' + (r.kilnNo || '-') + (r.firingInTime ? (' (เข้า ' + r.firingInTime + ')') : '');
+            document.getElementById('qc-out-info-ctrl').innerText = (r.firingType ? r.firingType + ' • ' : '') + (r.firingTemp || '-') + ' • ' + (r.firingController || '-');
+            document.getElementById('qc-out-info-qty').innerText = (r.inputQty || 0).toLocaleString('th-TH') + ' ชิ้น';
+            if (infoBox) infoBox.classList.remove('hidden');
+
+            document.getElementById('qc-out-input-qty').value = r.inputQty || 0;
+            document.getElementById('qc-firing-out-time').value = r.firingOutTime || '';
+            document.getElementById('qc-grade-a').value = r.gradeA || 0;
+            document.getElementById('qc-grade-b').value = r.gradeB || 0;
+            document.getElementById('qc-grade-c').value = r.gradeC || 0;
+            document.getElementById('qc-success-qty').value = r.successQty || 0;
+            document.getElementById('qc-defect-qty').value = r.defectQty || 0;
+            document.getElementById('qc-note').value = r.note || '';
+            recalcCeramicQcOutForm('defect');
+        }
+
+        function recalcCeramicQcOutForm(source) {
+            const inputQty = Math.max(0, Number(document.getElementById('qc-out-input-qty').value) || 0);
+            const gA = Math.max(0, Number(document.getElementById('qc-grade-a').value) || 0);
+            const gB = Math.max(0, Number(document.getElementById('qc-grade-b').value) || 0);
+            const gC = Math.max(0, Number(document.getElementById('qc-grade-c').value) || 0);
+            const successQty = gA + gB + gC;
+            document.getElementById('qc-success-qty').value = successQty;
+
+            const defectEl = document.getElementById('qc-defect-qty');
+            if (source !== 'defect' && inputQty > 0) {
+                defectEl.value = Math.max(0, inputQty - successQty);
+            }
+            const defectQty = Math.max(0, Number(defectEl.value) || 0);
+            const rateNum = inputQty > 0 ? ((successQty / inputQty) * 100) : 0;
+            const rateEl = document.getElementById('qc-yield-rate-display');
+            if (rateEl) rateEl.value = rateNum.toFixed(1) + '%';
+
+            const statusEl = document.getElementById('qc-calc-status');
+            if (!statusEl) return;
+            if (inputQty <= 0) {
+                statusEl.innerHTML = '';
+                return;
+            }
+            const diff = inputQty - (successQty + defectQty);
+            if (diff < 0) {
+                statusEl.innerHTML = `<span class="text-red-600 font-bold"><i class="fas fa-exclamation-triangle mr-1"></i>เผาสำเร็จ (${successQty}) + ชำรุด (${defectQty}) เกินจำนวนนำเข้าเผา (${inputQty})</span>`;
+            } else if (diff > 0) {
+                statusEl.innerHTML = `<span class="text-amber-700 font-semibold">อัตราเผาสำเร็จ ${rateNum.toFixed(1)}% • ยังเหลือยอดที่ยังไม่ได้ระบุสถานะ ${diff} ชิ้น</span>`;
+            } else {
+                statusEl.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fas fa-check-circle mr-1"></i>ยอดครบตรงกัน (${inputQty} ชิ้น) • อัตราเผาสำเร็จ ${rateNum.toFixed(1)}%</span>`;
+            }
+        }
+
+        function resetCeramicQcInForm() {
+            document.getElementById('qc-edit-no').value = '';
+            document.getElementById('qc-no-display').value = 'อัตโนมัติ (QC-YYYYMMDD-XXXX)';
+            document.getElementById('qc-firing-date').value = getTodayIsoLocal();
+            document.getElementById('qc-kiln-no').value = '';
+            document.getElementById('qc-firing-in-time').value = '';
+            document.getElementById('qc-ref-order').value = '';
+            document.getElementById('qc-item-name').value = '';
+            document.getElementById('qc-input-qty').value = '';
+            document.getElementById('qc-firing-type').value = '';
+            document.getElementById('qc-firing-temp').value = '';
+            document.getElementById('qc-firing-controller').value = '';
+            document.getElementById('qc-in-form-title').innerHTML = '<i class="fas fa-plus-circle mr-1.5"></i>บันทึกนำเข้าเตาเผา';
+            document.getElementById('qc-cancel-edit').classList.add('hidden');
+        }
+
+        function resetCeramicQcOutForm() {
+            document.getElementById('qc-out-select-no').value = '';
+            document.getElementById('qc-out-info-box').classList.add('hidden');
+            document.getElementById('qc-out-input-qty').value = '0';
+            document.getElementById('qc-firing-out-time').value = '';
+            document.getElementById('qc-grade-a').value = '0';
+            document.getElementById('qc-grade-b').value = '0';
+            document.getElementById('qc-grade-c').value = '0';
+            document.getElementById('qc-success-qty').value = '0';
+            document.getElementById('qc-defect-qty').value = '0';
+            document.getElementById('qc-yield-rate-display').value = '0.0%';
+            document.getElementById('qc-note').value = '';
+            document.getElementById('qc-calc-status').innerHTML = '';
+        }
+
+        function renderCeramicQcTable() {
+            const tbody = document.getElementById('qc-table-tbody');
+            if (!tbody) return;
+            const q = (document.getElementById('qc-search-input').value || '').trim().toLowerCase();
+            const list = ceramicQcRecordsCache.filter(r =>
+                !q || (r.qcNo + ' ' + r.firingDate + ' ' + r.kilnNo + ' ' + (r.firingInTime || '') + ' ' + (r.firingOutTime || '') + ' ' + (r.firingType || '') + ' ' + r.firingTemp + ' ' + r.firingController + ' ' + r.refOrderNo + ' ' + r.itemName + ' ' + r.note).toLowerCase().includes(q)
+            );
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-gray-400">ยังไม่มีรายการบันทึก QC เซรามิก</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map(r => {
+                const safeNo = escapeHtml(r.qcNo);
+                const rateClass = !r.hasKilnOut ? 'text-gray-400' : (r.yieldRate >= 85 ? 'text-emerald-700' : (r.yieldRate >= 60 ? 'text-amber-700' : 'text-red-600'));
+                const statusBadge = r.hasKilnOut
+                    ? ''
+                    : '<div class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 inline-block mt-0.5 font-sans">รอออกจากเตา</div>';
+                return `
+                    <tr class="hover:bg-blue-50/40">
+                        <td class="px-3 py-2 whitespace-nowrap">
+                            <div class="font-mono font-bold text-[#1e3a8a]">${safeNo}</div>
+                            <div class="text-[11px] text-gray-600 mt-0.5"><i class="far fa-calendar-alt mr-1 text-gray-400"></i>${escapeHtml(r.firingDate || '-')}</div>
+                            ${r.refOrderNo ? `<div class="text-[10px] text-indigo-600 font-sans">${escapeHtml(r.refOrderNo)}</div>` : ''}${statusBadge}
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">
+                            <div class="font-semibold">${escapeHtml(r.kilnNo || '-')}</div>
+                            <div class="text-[10px] text-gray-500">เข้า: ${escapeHtml(r.firingInTime || '-')} | ออก: ${escapeHtml(r.firingOutTime || '-')}</div>
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">
+                            <div class="font-bold text-orange-700">${escapeHtml(r.firingTemp || '-')}${r.firingType ? ` <span class="font-normal text-gray-600">(${escapeHtml(r.firingType)})</span>` : ''}</div>
+                            <div class="text-[10px] text-gray-500">${escapeHtml(r.firingController || '-')}</div>
+                        </td>
+                        <td class="px-3 py-2">
+                            <div class="font-semibold text-gray-800">${escapeHtml(r.itemName)}</div>
+                            ${r.note ? `<div class="text-[10px] text-gray-500">${escapeHtml(r.note)}</div>` : ''}
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono font-bold">${r.inputQty}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700">${r.successQty}</td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">A:${r.gradeA}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">B:${r.gradeB}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">C:${r.gradeC}</span>
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-red-600">${r.defectQty}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold ${rateClass}">${Number(r.yieldRate || 0).toFixed(1)}%</td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap space-x-1">
+                            <button type="button" onclick="openCeramicQcOutForRecord('${safeNo}')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded font-bold text-[11px]" title="บันทึกงานออกจากเตา"><i class="fas fa-clipboard-check"></i></button>
+                            <button type="button" onclick="editCeramicQcInRecord('${safeNo}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded font-bold text-[11px]" title="แก้ไขข้อมูลนำเข้า"><i class="fas fa-edit"></i></button>
+                            <button type="button" onclick="deleteCeramicQcRecord('${safeNo}')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded font-bold text-[11px]" title="ลบ"><i class="fas fa-trash-alt"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function editCeramicQcInRecord(qcNo) {
+            const r = ceramicQcRecordsCache.find(x => x.qcNo === qcNo);
+            if (!r) return;
+            document.getElementById('qc-edit-no').value = r.qcNo;
+            document.getElementById('qc-no-display').value = r.qcNo;
+            document.getElementById('qc-firing-date').value = r.firingDate || '';
+            document.getElementById('qc-kiln-no').value = r.kilnNo || '';
+            document.getElementById('qc-firing-in-time').value = r.firingInTime || '';
+            document.getElementById('qc-ref-order').value = r.refOrderNo || '';
+            document.getElementById('qc-item-name').value = r.itemName || '';
+            document.getElementById('qc-input-qty').value = r.inputQty;
+            document.getElementById('qc-firing-type').value = r.firingType || '';
+            document.getElementById('qc-firing-temp').value = r.firingTemp || '';
+            document.getElementById('qc-firing-controller').value = r.firingController || '';
+            document.getElementById('qc-in-form-title').innerHTML = '<i class="fas fa-edit mr-1.5 text-amber-600"></i>แก้ไขข้อมูลนำเข้าเตาเผา: ' + escapeHtml(r.qcNo);
+            document.getElementById('qc-cancel-edit').classList.remove('hidden');
+            switchCeramicQcTab('in');
+        }
+
+        function openCeramicQcOutForRecord(qcNo) {
+            switchCeramicQcTab('out');
+            populateQcOutSelector(qcNo);
+        }
+
+        async function submitCeramicQcInForm(e) {
+            e.preventDefault();
+            const btn = document.getElementById('qc-submit-in-btn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> กำลังบันทึก...';
+
+            try {
+                const res = await callGasApi({
+                    action: 'saveQc',
+                    mode: 'kiln_in',
+                    qcNo: document.getElementById('qc-edit-no').value.trim(),
+                    firingDate: document.getElementById('qc-firing-date').value,
+                    kilnNo: document.getElementById('qc-kiln-no').value.trim(),
+                    firingInTime: document.getElementById('qc-firing-in-time').value.trim(),
+                    refOrderNo: document.getElementById('qc-ref-order').value.trim(),
+                    itemName: document.getElementById('qc-item-name').value.trim(),
+                    inputQty: Number(document.getElementById('qc-input-qty').value) || 0,
+                    firingType: document.getElementById('qc-firing-type').value,
+                    firingTemp: document.getElementById('qc-firing-temp').value,
+                    firingController: document.getElementById('qc-firing-controller').value,
+                    staffName: staffProfile ? staffProfile.staffName : ''
+                });
+                if (!res || !res.success) {
+                    showToast((res && res.message) || 'บันทึกไม่สำเร็จ');
+                    return;
+                }
+                showToast(res.message || 'บันทึกการนำเข้าเตาเผาเรียบร้อยแล้ว');
+                resetCeramicQcInForm();
+                await loadCeramicQcList();
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        async function submitCeramicQcOutForm(e) {
+            e.preventDefault();
+            const qcNo = document.getElementById('qc-out-select-no').value.trim();
+            if (!qcNo) {
+                showToast('กรุณาเลือกรายการนำเข้าเตาเผา (เลขที่ QC) ก่อนบันทึก');
+                return;
+            }
+            const btn = document.getElementById('qc-submit-out-btn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> กำลังบันทึก...';
+
+            try {
+                const res = await callGasApi({
+                    action: 'saveQc',
+                    mode: 'kiln_out',
+                    qcNo: qcNo,
+                    firingOutTime: document.getElementById('qc-firing-out-time').value.trim(),
+                    gradeA: Number(document.getElementById('qc-grade-a').value) || 0,
+                    gradeB: Number(document.getElementById('qc-grade-b').value) || 0,
+                    gradeC: Number(document.getElementById('qc-grade-c').value) || 0,
+                    successQty: Number(document.getElementById('qc-success-qty').value) || 0,
+                    defectQty: Number(document.getElementById('qc-defect-qty').value) || 0,
+                    note: document.getElementById('qc-note').value.trim(),
+                    staffName: staffProfile ? staffProfile.staffName : ''
+                });
+                if (!res || !res.success) {
+                    showToast((res && res.message) || 'บันทึกไม่สำเร็จ');
+                    return;
+                }
+                showToast(res.message || 'บันทึกผลงานออกจากเตาเรียบร้อยแล้ว');
+                resetCeramicQcOutForm();
+                await loadCeramicQcList(() => switchCeramicQcTab('list'));
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        async function deleteCeramicQcRecord(qcNo) {
+            if (!confirm('ยืนยันลบรายการ QC เลขที่ ' + qcNo + ' ?')) return;
+            try {
+                const res = await callGasApi({
+                    action: 'deleteQc',
+                    qcNo: qcNo,
+                    staffName: staffProfile ? staffProfile.staffName : ''
+                });
+                if (!res || !res.success) {
+                    showToast((res && res.message) || 'ลบไม่สำเร็จ');
+                    return;
+                }
+                showToast(res.message || 'ลบรายการเรียบร้อยแล้ว');
+                await loadCeramicQcList();
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
+            }
+        }
+
+        // ==================== ส่งออกรายงาน (.xls) และ Copy ส่งไลน์ ====================
+        function openQcActionSelectorModal(mode) {
+            if (!Array.isArray(ceramicQcRecordsCache) || ceramicQcRecordsCache.length === 0) {
+                showToast('ยังไม่มีข้อมูลรายการ QC สำหรับดำเนินการ');
+                return;
+            }
+            currentQcActionMode = mode === 'line' ? 'line' : 'xls';
+            const titleEl = document.getElementById('qc-action-modal-title');
+            const confirmBtn = document.getElementById('qc-action-confirm-btn');
+            const searchEl = document.getElementById('qc-action-search');
+            if (searchEl) searchEl.value = '';
+
+            if (currentQcActionMode === 'line') {
+                titleEl.innerHTML = '<i class="fab fa-line mr-2 text-green-300"></i>เลือกเลขที่ QC สำหรับ Copy ส่งไลน์';
+                confirmBtn.className = 'px-4 py-1.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded font-bold shadow-sm';
+                confirmBtn.innerHTML = '<i class="fas fa-copy mr-1"></i> Copy ส่งไลน์';
+            } else {
+                titleEl.innerHTML = '<i class="fas fa-file-excel mr-2 text-emerald-300"></i>เลือกเลขที่ QC สำหรับส่งออกรายงาน (.xls)';
+                confirmBtn.className = 'px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold shadow-sm';
+                confirmBtn.innerHTML = '<i class="fas fa-download mr-1"></i> ส่งออกไฟล์ .xls';
+            }
+
+            const qTable = (document.getElementById('qc-search-input') ? document.getElementById('qc-search-input').value : '').trim().toLowerCase();
+            const initialList = ceramicQcRecordsCache.filter(r =>
+                !qTable || (r.qcNo + ' ' + r.firingDate + ' ' + r.kilnNo + ' ' + (r.firingInTime || '') + ' ' + (r.firingOutTime || '') + ' ' + (r.firingType || '') + ' ' + r.firingTemp + ' ' + r.firingController + ' ' + r.refOrderNo + ' ' + r.itemName + ' ' + r.note).toLowerCase().includes(qTable)
+            );
+            qcActionSelectedSet = new Set(initialList.map(r => r.qcNo));
+            renderQcActionChecklist();
+            document.getElementById('modal-qc-action-select').classList.remove('hidden');
+        }
+
+        function closeQcActionSelectorModal() {
+            document.getElementById('modal-qc-action-select').classList.add('hidden');
+        }
+
+        function renderQcActionChecklist() {
+            const box = document.getElementById('qc-action-checklist');
+            if (!box) return;
+            const q = (document.getElementById('qc-action-search') ? document.getElementById('qc-action-search').value : '').trim().toLowerCase();
+            const list = ceramicQcRecordsCache.filter(r =>
+                !q || (r.qcNo + ' ' + r.firingDate + ' ' + r.itemName + ' ' + r.kilnNo + ' ' + r.firingController).toLowerCase().includes(q)
+            );
+            if (!list.length) {
+                box.innerHTML = '<div class="py-6 text-center text-gray-400">ไม่พบรายการ QC ที่ตรงกับคำค้นหา</div>';
+                updateQcActionSelectedCount();
+                return;
+            }
+            box.innerHTML = list.map(r => {
+                const checked = qcActionSelectedSet.has(r.qcNo) ? 'checked' : '';
+                const safeNo = escapeHtml(r.qcNo);
+                return `
+                    <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-gray-200 hover:bg-blue-50/50 cursor-pointer">
+                        <input type="checkbox" class="mt-0.5 rounded border-gray-300 text-[#1e3a8a]" value="${safeNo}" ${checked} onchange="onToggleQcActionItem(this)">
+                        <div class="min-w-0 flex-grow">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono font-bold text-[#1e3a8a]">${safeNo}</span>
+                                <span class="text-[11px] text-gray-500">${escapeHtml(r.firingDate || '-')} • ${escapeHtml(r.kilnNo || '-')}</span>
+                            </div>
+                            <div class="font-semibold text-gray-800 truncate">${escapeHtml(r.itemName || '-')}</div>
+                            <div class="text-[11px] text-gray-500">นำเข้า ${r.inputQty} | สำเร็จ ${r.successQty} (A:${r.gradeA} B:${r.gradeB} C:${r.gradeC}) | ชำรุด ${r.defectQty} (${Number(r.yieldRate || 0).toFixed(1)}%)</div>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+            updateQcActionSelectedCount();
+        }
+
+        function onToggleQcActionItem(cb) {
+            if (!cb) return;
+            if (cb.checked) qcActionSelectedSet.add(cb.value);
+            else qcActionSelectedSet.delete(cb.value);
+            updateQcActionSelectedCount();
+        }
+
+        function toggleAllQcActionCheckboxes(checked) {
+            const q = (document.getElementById('qc-action-search') ? document.getElementById('qc-action-search').value : '').trim().toLowerCase();
+            const visible = ceramicQcRecordsCache.filter(r =>
+                !q || (r.qcNo + ' ' + r.firingDate + ' ' + r.itemName + ' ' + r.kilnNo + ' ' + r.firingController).toLowerCase().includes(q)
+            );
+            visible.forEach(r => {
+                if (checked) qcActionSelectedSet.add(r.qcNo);
+                else qcActionSelectedSet.delete(r.qcNo);
+            });
+            renderQcActionChecklist();
+        }
+
+        function updateQcActionSelectedCount() {
+            const el = document.getElementById('qc-action-selected-count');
+            if (el) el.innerText = qcActionSelectedSet.size;
+        }
+
+        function confirmQcActionSelection() {
+            const selected = ceramicQcRecordsCache.filter(r => qcActionSelectedSet.has(r.qcNo));
+            if (selected.length === 0) {
+                showToast('กรุณาเลือกเลขที่ QC อย่างน้อย 1 รายการ');
+                return;
+            }
+            closeQcActionSelectorModal();
+            if (currentQcActionMode === 'line') {
+                copySelectedQcForLine(selected);
+            } else {
+                exportSelectedQcToXls(selected);
+            }
+        }
+
+        function exportSelectedQcToXls(records) {
+            let sumIn = 0, sumSuc = 0, sumA = 0, sumB = 0, sumC = 0, sumDef = 0;
+            const rowsHtml = records.map((r, idx) => {
+                sumIn += Number(r.inputQty) || 0;
+                sumSuc += Number(r.successQty) || 0;
+                sumA += Number(r.gradeA) || 0;
+                sumB += Number(r.gradeB) || 0;
+                sumC += Number(r.gradeC) || 0;
+                sumDef += Number(r.defectQty) || 0;
+                return `
+                    <tr>
+                        <td style="text-align:center;">${idx + 1}</td>
+                        <td style="mso-number-format:'\\@';">${escapeHtml(r.qcNo)}</td>
+                        <td style="mso-number-format:'\\@';text-align:center;">${escapeHtml(r.firingDate || '-')}</td>
+                        <td>${escapeHtml(r.kilnNo || '-')}</td>
+                        <td style="mso-number-format:'\\@';text-align:center;">${escapeHtml(r.firingInTime || '-')}</td>
+                        <td style="mso-number-format:'\\@';text-align:center;">${escapeHtml(r.firingOutTime || '-')}</td>
+                        <td>${escapeHtml(r.firingType || '-')}</td>
+                        <td style="text-align:center;">${escapeHtml(r.firingTemp || '-')}</td>
+                        <td>${escapeHtml(r.firingController || '-')}</td>
+                        <td style="mso-number-format:'\\@';">${escapeHtml(r.refOrderNo || '-')}</td>
+                        <td>${escapeHtml(r.itemName || '-')}</td>
+                        <td style="text-align:right;">${r.inputQty}</td>
+                        <td style="text-align:right;">${r.successQty}</td>
+                        <td style="text-align:right;">${r.gradeA}</td>
+                        <td style="text-align:right;">${r.gradeB}</td>
+                        <td style="text-align:right;">${r.gradeC}</td>
+                        <td style="text-align:right;">${r.defectQty}</td>
+                        <td style="text-align:right;">${Number(r.yieldRate || 0).toFixed(1)}%</td>
+                        <td>${escapeHtml(r.note || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const avgRate = sumIn > 0 ? ((sumSuc / sumIn) * 100).toFixed(1) : '0.0';
+            const excelHtml = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="UTF-8"><style>
+                    body { font-family: 'Sarabun', Tahoma, sans-serif; font-size: 12pt; }
+                    table { border-collapse: collapse; width: 100%; }
+                    th, td { border: 1px solid #333; padding: 6px 8px; vertical-align: middle; }
+                    th { background-color: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+                    .sum-row td { background-color: #dbeafe; font-weight: bold; }
+                </style></head>
+                <body>
+                    <h3>ศูนย์ศิลปาชีพบ้านกุดนาขาม — รายงานระบบ QC เตาเผาเซรามิก (${records.length} รายการ)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ลำดับ</th><th>เลขที่ QC</th><th>วันที่นำเข้าเผา</th><th>หมายเลขเตาเผา</th>
+                                <th>เวลานำเข้าเตาเผา</th><th>เวลานำออกเตาเผา</th><th>ประเภทการเผา</th><th>อุณหภูมิเผา</th>
+                                <th>ผู้ควบคุมการเผา</th><th>อ้างถึง Order</th><th>ชื่องานเซรามิกที่เผา</th>
+                                <th>จำนวนนำเข้าเผา</th><th>เผาสำเร็จ (รวม)</th><th>เกรด A</th><th>เกรด B</th><th>เกรด C</th>
+                                <th>ชำรุด/เสียหาย</th><th>อัตราสำเร็จ (%)</th><th>สาเหตุชำรุด/หมายเหตุ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="sum-row">
+                                <td colspan="11" style="text-align:right;">รวมทั้งหมด (${records.length} รายการ)</td>
+                                <td style="text-align:right;">${sumIn}</td>
+                                <td style="text-align:right;">${sumSuc}</td>
+                                <td style="text-align:right;">${sumA}</td>
+                                <td style="text-align:right;">${sumB}</td>
+                                <td style="text-align:right;">${sumC}</td>
+                                <td style="text-align:right;">${sumDef}</td>
+                                <td style="text-align:right;">${avgRate}%</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `รายงาน_QC_เตาเผา_${getTodayIsoLocal()}.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`ส่งออกรายงาน .xls (${records.length} รายการ) เรียบร้อยแล้ว`);
+        }
+
+        function copySelectedQcForLine(records) {
+            let sumIn = 0, sumSuc = 0, sumA = 0, sumB = 0, sumC = 0, sumDef = 0;
+            const lines = ['🔥 รายงานระบบ QC เตาเผาเซรามิก', 'ศูนย์ศิลปาชีพบ้านกุดนาขาม', ''];
+            records.forEach((r, idx) => {
+                sumIn += Number(r.inputQty) || 0;
+                sumSuc += Number(r.successQty) || 0;
+                sumA += Number(r.gradeA) || 0;
+                sumB += Number(r.gradeB) || 0;
+                sumC += Number(r.gradeC) || 0;
+                sumDef += Number(r.defectQty) || 0;
+                lines.push(`${idx + 1}. เลขที่ QC: ${r.qcNo}`);
+                lines.push(`   วันที่นำเข้า: ${r.firingDate || '-'} | ${r.kilnNo || '-'}`);
+                lines.push(`   เวลาเข้า-ออก: ${r.firingInTime || '-'} - ${r.firingOutTime || '-'}`);
+                lines.push(`   งานเซรามิก: ${r.itemName || '-'}${r.refOrderNo ? (' (Order: ' + r.refOrderNo + ')') : ''}`);
+                lines.push(`   ประเภท/อุณหภูมิ: ${r.firingType || '-'} / ${r.firingTemp || '-'} | ผู้ควบคุม: ${r.firingController || '-'}`);
+                lines.push(`   นำเข้า: ${r.inputQty} ชิ้น | สำเร็จ: ${r.successQty} ชิ้น (A:${r.gradeA}, B:${r.gradeB}, C:${r.gradeC}) | ชำรุด: ${r.defectQty} ชิ้น (${Number(r.yieldRate || 0).toFixed(1)}%)`);
+                if (r.note) lines.push(`   หมายเหตุ: ${r.note}`);
+                lines.push('');
+            });
+            const avgRate = sumIn > 0 ? ((sumSuc / sumIn) * 100).toFixed(1) : '0.0';
+            lines.push(`📊 สรุปรวม (${records.length} รายการ)`);
+            lines.push(`นำเข้า: ${sumIn} | สำเร็จ: ${sumSuc} (A:${sumA} B:${sumB} C:${sumC}) | ชำรุด: ${sumDef} (${avgRate}%)`);
+            copyToClipboard(lines.join('\n'), `คัดลอกรายงาน QC (${records.length} รายการ) ส่งไลน์เรียบร้อยแล้ว`);
+        }
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
